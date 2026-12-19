@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import re
-from typing import Sequence
+from collections.abc import Sequence
+from pathlib import Path
 
-from bs4 import BeautifulSoup
 import pandas as pd
 import requests
+from bs4 import BeautifulSoup
 
 GOOGLE_SEARCH_URL = "https://www.google.com/search"
 DEFAULT_HEADERS = {

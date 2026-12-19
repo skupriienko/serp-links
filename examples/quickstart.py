@@ -1,12 +1,12 @@
 """Runnable offline quickstart for serp-links."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-import google_first_page_links as serp  # noqa: E402
+import google_first_page_links as serp
 
 
 def main() -> None:

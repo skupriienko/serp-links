@@ -19,7 +19,9 @@ SAMPLE_SERP_HTML = """
 
 
 def test_build_search_params() -> None:
-    assert serp.build_search_params("facebook.com", site_only=True) == {"q": "site:facebook.com"}
+    assert serp.build_search_params("facebook.com", site_only=True) == {
+        "q": "site:facebook.com"
+    }
     assert serp.build_search_params("python", site_only=False) == {"q": "python"}
 
 
