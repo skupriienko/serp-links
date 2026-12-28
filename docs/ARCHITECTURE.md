@@ -1,80 +1,106 @@
-# Architecture — serp-links
+# Architecture — `serp-links`
 
-## Overview
+**`serp-links`** (`MIT`, heritage single-script utility) extracts **first-page Google search result URLs** for a target domain from SERP HTML and persists them to a headerless UTF-8 CSV file. Its canonical implementation lives in `google_first_page_links.py` (`build_search_params`, `fetch_search_html`, `extract_serp_links`, `save_links_csv`, `main`) using `requests`, `BeautifulSoup` (`lxml`), and `pandas`.
 
-`serp-links` is structured as a modular, locally verifiable heritage repository following strict separation between data ingestion/parsing, deterministic core logic, and output serialization/reporting.
-
-## System Pipeline
+## System Topology & Data Flow
 
 ```text
-+--------------------+     +-----------------------+     +----------------------+
-|   Inputs / Specs   | --> |   Core Logic / Parse  | --> |  Verified Outputs    |
-| (files, args, API) |     | (deterministic rules) |     | (JSON, CSV, CLI/MCP) |
-+--------------------+     +-----------------------+     +----------------------+
++------------------------------------------------------------------------------+
+|                        CLI / Script Invocation                               |
+|   python google_first_page_links.py  ->  main(word="facebook.com")           |
++--------------------------------------+---------------------------------------+
                                        |
                                        v
-                           +-----------------------+
-                           |  Validation & Guards  |
-                           | (bounds, schema, SHA) |
-                           +-----------------------+
++------------------------------------------------------------------------------+
+|             Single-Module Pipeline (google_first_page_links.py)              |
+|   1. build_search_params(word, site_only=True)  -> {"q": f"site:{word}"}     |
+|   2. fetch_search_html(word, timeout=15)        -> requests.get(GOOGLE_URL)  |
+|   3. extract_serp_links(html, domain)           -> BeautifulSoup(html, lxml) |
+|      Regex clean: strip `&amp.+`, `&sa=.+`, `^/url\?q=` + deduplicate        |
+|   4. save_links_csv(links, output_path)         -> pd.DataFrame.to_csv()     |
++--------------------+----------------------------------+----------------------+
+                     |                                  |
+                     v                                  v
++------------------------------------+  +--------------------------------------+
+|   HTTP Fetch Layer (`requests`)    |  |   Headerless UTF-8 CSV Output        |
+|   GOOGLE_SEARCH_URL + timeout=15   |  |   `<word>_links.csv`                 |
+|   DEFAULT_HEADERS (en-US, uk-UA)   |  |   e.g. `facebook.com_links.csv`      |
++------------------------------------+  +--------------------------------------+
 ```
 
-## Module Responsibilities
+## Core Functions & Constants (`google_first_page_links.py`)
 
-| Layer | Responsibility | Failure Boundary |
+### 1. Constants
+- `GOOGLE_SEARCH_URL = "https://www.google.com/search"`
+- `DEFAULT_HEADERS` — browser-like `User-Agent`, `Accept`, and `Accept-Language: en-US,en;q=0.9,uk-UA;q=0.8`.
+
+### 2. `build_search_params(word, site_only=True)`
+- Returns `{"q": f"site:{word}"}` when `site_only=True`, otherwise `{"q": word}`.
+
+### 3. `fetch_search_html(word, *, site_only=True, timeout=15)`
+- Issues `requests.get(GOOGLE_SEARCH_URL, params=params, headers=DEFAULT_HEADERS, timeout=timeout)`.
+- Calls `response.raise_for_status()` and returns `response.text`.
+
+### 4. `extract_serp_links(html, domain)`
+- Parses HTML via `BeautifulSoup(html, "lxml")`.
+- Matches `<a>` tags whose `href` contains `https://www.{domain}/`.
+- Strips tracking suffixes (`&amp.+`, `&sa=.+`) and Google redirect prefixes (`^/url\?q=`).
+- Preserves first-seen order while deduplicating URLs.
+
+### 5. `save_links_csv(links, output_path)`
+- Writes extracted URLs via `pd.DataFrame(list(links)).to_csv(out, index=False, header=False, encoding="utf-8")`.
+
+### 6. `main(word="facebook.com", output_path=None)`
+- Orchestrates fetch → extract → save, defaulting output to `Path(f"{word}_links.csv")`.
+
+## Module & Artifact Layout
+
+| Path | Responsibility | Notes |
 | :--- | :--- | :--- |
-| Input / Parser | Reads local files, CLI flags, or structured payloads | Fails closed on malformed input or missing paths |
-| Core Engine | Applies deterministic domain logic and invariants | Pure functions; no silent exception swallowing |
-| Output / Export | Formats UTF-8 CSV, Markdown, JSON, or MCP responses | Atomic writes and deterministic ordering |
-| Verification | Automated tests and offline quickstart fixtures | CI-reproducible with zero external credentials |
+| `google_first_page_links.py` | Complete fetch/parse/CSV pipeline | 80 lines, typed (`from __future__ import annotations`) |
+| `facebook.com_links.csv` | Sample extracted CSV output | Headerless UTF-8 list of URLs |
+| `google_first_page_links.png` | Historical output screenshot | Heritage visual artifact |
+| `tests/` | Unit tests for link extraction & CSV save | Run via `pytest` |
+| `examples/` | Usage examples | Companion docs |
+| `.pre-commit-config.yaml` | Local hygiene hooks | Formatting & lint checks |
+| `LICENSE` | Open-source license | `MIT` |
 
-## Data Flow & Design Principles
+## AIAG-VDA FMEA Failure Mode Matrix
 
-- **Offline-First:** Core functionality executes locally without requiring live third-party services.
-- **Clean Boundaries:** Parsing, computation, and I/O remain decoupled for straightforward unit testing.
-- **Explicit Errors:** Invalid inputs raise descriptive exceptions rather than silently producing corrupted output.
-- **Minimal Dependencies:** Relies on standard library primitives and well-maintained ecosystem packages.
-- **Documentation Sync:** Architecture diagrams and CLI/API tables stay aligned with repository entry points.
+| Failure Mode | Potential Effect | Severity | Occurrence | Detection | Mitigation |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| Google anti-bot CAPTCHA / HTTP 429 | `raise_for_status()` aborts fetch | High | High | High | Use managed SERP API (`SerpApi`, `Serper`, `DataForSEO`) in production |
+| SERP HTML DOM change | Zero links extracted | Medium | High | High | Unit test `extract_serp_links` against saved HTML fixtures |
+| Bare domain without `www.` prefix | Misses `https://domain/` results | Medium | Medium | Medium | Explicitly note `href_prefix = f"https://www.{domain}/"` contract |
+| Slow or hanging network request | Indefinite process stall | Medium | Low | High | Explicit `timeout=15` on `requests.get()` |
+| Missing `lxml` parser installed | `FeatureNotFound` exception | Low | Low | High | Document `beautifulsoup4` + `lxml` dependency |
+| Duplicate URLs in CSV | Polluted downstream dataset | Low | Medium | High | Order-preserving deduplication (`if cleaned not in urls`) |
+| Redirect prefix `/url?q=` retained | Broken target URLs | Medium | Medium | High | Regex strip `^/url\?q=` and `&sa=.+` |
+| Heavy `pandas` dependency for small CSV | Slow import / install footprint | Low | Low | High | Acceptable for heritage script; stdlib `csv` alternative possible |
 
-## Failure Modes & Effects Analysis (AIAG-VDA FMEA)
+## Operational & Scope Boundaries
 
-| ID | Failure Mode | Effect | S | O | D | Action Priority | Mitigation |
-| :--- | :--- | :--- | :-: | :-: | :-: | :-: | :--- |
-| F-01 | Malformed or unexpected input format | Parse error or incorrect output | 7 | 4 | 2 | Medium | Validate schema/inputs up front; fail closed |
-| F-02 | Missing optional runtime dependency | Feature unavailable at runtime | 5 | 4 | 2 | Low | Guard optional imports and provide clear install hint |
-| F-03 | Upstream markup or spec drift | Selector or contract mismatch | 6 | 4 | 3 | Medium | Pin offline test fixtures and surface explicit errors |
-| F-04 | Unbounded resource usage on large input | High latency or memory spike | 6 | 3 | 2 | Low | Enforce explicit timeouts and input size caps |
-| F-05 | Silent exception or partial write | Corrupted output artifact | 8 | 2 | 2 | Low | Propagate errors and avoid partial overwrite |
+- `serp-links` is a **heritage educational/prototyping script** demonstrating basic Google SERP HTML fetching, `BeautifulSoup` parsing, and CSV export.
+- It is **not** intended for high-volume production rank tracking, proxy rotation, or bypassing anti-bot protections (use official `Google Search Console API` or managed SERP APIs such as `SerpApi`, `DataForSEO`, or `Serper`).
 
-## Extension Points
+## Appendix: Verification & Maintenance
 
-- Add new fixture-backed tests under `tests/` whenever introducing parser or engine rules.
-- Keep examples under `examples/` runnable offline so users can verify behavior in under 30 seconds.
-- Document breaking interface changes in `CHANGELOG.md` and update `README.md` Quickstart snippets.
-
-## See Also
-
-- [README](../README.md)
-- [Competitive Research](COMPETITIVE_RESEARCH.md)
-
-## Security & Reliability Checklist
-
-- Validate all external inputs (paths, CLI flags, XML/HTML payloads, JSON frames) before processing.
-- Reject untrusted path traversal segments and avoid dynamic code evaluation (`eval`/`exec`).
-- Pin explicit timeouts on any optional network operations (`<= 15` seconds by default).
-- Enforce deterministic sorting when emitting CSV, JSON, or Markdown artifacts to prevent noisy diffs.
-- Never embed credentials, tokens, or personal data in fixtures, logs, or committed configuration files.
-
-## Troubleshooting Matrix
-
-| Symptom | Likely Cause | Resolution |
-| :--- | :--- | :--- |
-| ImportError on optional dependency | Extra not installed in active venv | Install optional extra or run pure-stdlib fallback |
-| Unexpected empty output | Input file empty or format mismatch | Run bundled quickstart fixture to verify parser |
-| Test failure after local edit | Behavior drift or broken contract | Inspect `pytest -q` traceback and restore invariant |
-| Slow execution on large file | Unbounded input or missing Rust build | Build optional Rust core or split large batch |
-
-## Changelog & Versioning Guidance
-
-- Follow Semantic Versioning (`MAJOR.MINOR.PATCH`) for CLI flags, public Python APIs, and output schemas.
-- Document every breaking change in `CHANGELOG.md` before tagging a release.
+- **Test Execution:** Run `pytest` against local HTML fixtures to avoid live network flakiness and rate limits.
+- **License:** `MIT` (`LICENSE`).
+- **Artifacts Preserved:** `facebook.com_links.csv` and `google_first_page_links.png` retained as heritage references.
+- **Dependencies:** `requests`, `beautifulsoup4`, `lxml`, `pandas`.
+- **Encoding:** UTF-8 headerless CSV output via `save_links_csv`.
+- **Language Hint:** `Accept-Language: en-US,en;q=0.9,uk-UA;q=0.8`.
+- **Error Handling:** Fails fast via `response.raise_for_status()`.
+- **Timeout Guard:** Explicit `timeout=15` default on HTTP calls.
+- **Order Preservation:** Keeps first-page ranking order while deduplicating.
+- **Regex Safety:** Escapes domain prefix with `re.escape(href_prefix)`.
+- **Future Option:** Pair with `Google Search Console API` for owned-domain link audits.
+- **Documentation Sync:** Keep `README.md` aligned with `google_first_page_links.py`.
+- **Heritage Status:** Minimal, self-contained single-file script preserved cleanly.
+- **Maintainer:** Serhii Kupriienko (`@skupriienko`).
+- **Repository Track:** `heritage` (`serp-links`).
+- **Code Style:** Checked via `.pre-commit-config.yaml` and `ruff`.
+- **Changelog:** Tracked in `CHANGELOG.md`.
+- **Privacy Note:** Sends no credentials or user telemetry.
+- **Portability:** Works on Linux, macOS, and Windows with Python 3.

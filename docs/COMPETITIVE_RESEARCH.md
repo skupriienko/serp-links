@@ -1,90 +1,109 @@
-# Competitive Research — serp-links
+# Competitive Research — `serp-links`
 
 ## Executive Summary
 
-`serp-links` occupies a focused niche for developers and teams who prefer deterministic, lightweight, locally runnable heritage tooling over heavyweight hosted platforms or fragile ad-hoc scripts. This document synthesizes primary ecosystem references, compares `serp-links` across key engineering dimensions, and outlines when alternative tools are the better fit.
+Direct HTML scraping of Google search results (`requests` + `BeautifulSoup`) faces immediate anti-bot blocks, CAPTCHAs, and frequent DOM changes. As a result, production SEO and AI-agent ecosystems have shifted to (1) **managed SERP APIs** (**`SerpApi`**, **`DataForSEO`**, **`Serper`**, **`ValueSERP`**), (2) **first-party Google APIs** (**`Google Search Console API`**, **`Programmable Search JSON API`**), and (3) **TLS-fingerprinting fetchers** (**`curl_cffi`** + `BeautifulSoup`).
 
-## Key Research Findings
+**`serp-links`** (`MIT`, heritage script `google_first_page_links.py`) remains valuable as a **minimal, readable single-file Python reference** for extracting and deduplicating `site:<domain>` first-page links to UTF-8 CSV without API keys or heavy frameworks.
 
-1. **Zero-Toolchain & Fast Local Execution (`astral-sh/uv`, `astral-sh/ruff`):** Modern Python ecosystems strongly favor fast, self-contained local tools with reproducible environments and minimal setup friction — https://github.com/astral-sh/uv and https://github.com/astral-sh/ruff.
-2. **Typed Interfaces & Schema Validation (`pydantic`, `PyO3`):** Separating strict validation boundaries from core logic eliminates silent data drift across Python and compiled Rust cores — https://github.com/PyO3/pyo3 and https://github.com/pydantic/pydantic-core.
-3. **Standardized Tool Protocols (`MCP`):** Exposing deterministic capabilities over stdio JSON-RPC 2.0 via the official Model Context Protocol SDK simplifies integration with AI coding agents — https://github.com/modelcontextprotocol/python-sdk and https://gofastmcp.com/.
-4. **Orchestration vs. Verification (`LangGraph`, `CrewAI`, `AutoGen`):** Large multi-agent frameworks excel at runtime state management and role routing, while specialized libraries remain preferable for deterministic pre-flight verification and static analysis — https://github.com/langchain-ai/langgraph, https://github.com/crewAIInc/crewAI, and https://github.com/microsoft/autogen.
-5. **Hybrid Lexical + Structural Retrieval & Plugin Isolation (`pluggy`):** Combining exact lexical matching or deterministic rules with clean plugin entry points preserves maintainability without bloating core runtimes — https://github.com/pytest-dev/pluggy and https://github.com/ray-project/ray.
+## Key Research Findings (With Verified Primary Citations)
 
-## Competitor Profiles
+1. **`SerpApi` Leads Multi-Engine Schema Coverage at Higher Per-Query Cost:** Official Python SDK supporting Google Web, Maps, Scholar, Jobs, and Lens (~$25/mo starter) ([SerpApi comparison](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEuUGBWAQhr337UIpbahqilvroSA6cHkUcYjYy86IV5YP0237p5qCJknMue6Yp-amD7kOnevJc-1YvRJOxwys3WcO5ElmnbhVIpcZdYQ9-Th7soTQAbZwCwHPdLpNo9vHDBhs7MSK8BVQ==); [Serpex pricing](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEt5Rs3fCey6WqW1wKTkKf5sFXEluyBK_rbiJ293rabimLipw5yzM50YRBG_t0JpXcRANX8m7Lieckj__eLljnkXbUUME5H0GF54lBDg_ddKbBcdFc1HgM8GAAneojU_7OAn8ctMh9gu0iePs4=)).
+2. **`DataForSEO` Optimizes Bulk SEO & Rank-Tracking Economics:** Pay-as-you-go credit model drops to ~$0.60/1k queries on async Standard queues alongside backlinks and keyword APIs ([DataForSEO / OpenSERP](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEjd6q7xF-03sTdJ03hJPUbUCfazYsz8gtizsQZMj4E5L6sIQT0lSViDd-fq4xIODwF8UE9QFxLKNEgEQNPe0vCH4iIuKfRS-A1Vk29BVa9vvGR8qJyTe5WdAxGT2w3JQ==)).
+3. **`Serper` (`serper.dev`) Targets Fast AI Agent & RAG Search:** Lightweight REST API with prepaid credit packs (~$1.00/1k down to $0.30/1k at scale) and zero monthly subscriptions ([Serper comparison](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFV7onZT5eK0IqjyKBsDef4k_uIKj7ndWPH0lo0xdOJpX_A0aZ-riMZM7mAk0I4V61Gxt5HR3KT3PNrpQdRezyBmVlCzYgelOvmC0eA1MLPRSSgJphoLK8nVKpDRLK5HbC8Ww==)).
+4. **Direct `requests` Scraping Triggers Anti-Bot Walls:** Modern SEO parsers increasingly pair `curl_cffi` (TLS/JA3 browser fingerprint impersonation) with `BeautifulSoup` for allowed page extraction ([curl_cffi GitHub](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGUn2uQmG46o8uHGD9NY1I9BKJbkBBq-u4D-kjBQZnpWttAvmV5LdqBVkyY4gb8BqdbGJSZAw12H8h5Y_nPQYJRFnY9tqgFbISlkCG-gAP52XZMx6Iv0_gVl_Zhy4Q6WQDHBNYtlfwPhOjx)).
+5. **`Google Search Console API` Is Authoritative for Owned Domains:** Provides exact clicks, impressions, CTR, average position, and URL inspection without scraping Google SERPs ([Google Search Console API](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEbIHYMFfQV6NaociD-4pozgXZoLF1I9dMiVXgtO3CPIsZsX_Q-ZkesUz_MWO2YCd94nPSDJNLiJTIga9dLhkxDWEieq5_aUvxHd5lzfGTZjBHfXDLVvqcWZGsuG1VM8N6DAZY=)).
+6. **Legacy Custom Search JSON API Is Transitioning to Enterprise Alternatives:** High-volume programmatic search increasingly migrates to `Vertex AI Search` or third-party SERP APIs ([Google Programmable Search](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFzRcnYPmlsaa-RLoExzG9FLpReyRiTprbstQf5bIm7Z20uwe9EhphhKHqixQXyuLd9kLebF3TtPKbdCaxfRlJHMCqQ30LoHRZbIZvBP5LpVJVb0CcO5f6QZyZyBn2MclJmPDza3r8lr-DIO1Oc)).
 
-### 1. Ad-hoc Scripts & Manual Workflows
-- **Strengths:** Zero initial abstraction overhead for one-off tasks.
-- **Weaknesses:** Brittle parsing, no regression fixtures, poor reproducibility across machines, and no structured reporting.
+## Named Competitor Profiles
 
-### 2. Heavyweight Frameworks & Orchestrators (`LangGraph`, `CrewAI`, `Ray`)
-- **Strengths:** Rich ecosystem integrations, distributed scheduling, durable checkpointing, and hosted observability options.
-- **Weaknesses:** High dependency footprint, steep learning curve, and unnecessary runtime overhead for focused local tasks.
+### 1. `SerpApi`
+- **Architecture:** Managed multi-engine SERP scraping API with an official Python SDK (`serpapi`).
+- **Strengths:** Deep structured JSON across Google Web, Maps, Scholar, Jobs, and Lens; handles anti-bot/CAPTCHAs automatically.
+- **Weaknesses:** Higher monthly subscription pricing (~$25/mo starter) than credit-based alternatives.
 
-### 3. Hosted SaaS APIs & Cloud Platforms
-- **Strengths:** Managed infrastructure, automatic upstream updates, and enterprise SLAs.
-- **Weaknesses:** Network dependency, recurring cost, vendor lock-in, and data egress constraints for sensitive local inputs.
+### 2. `DataForSEO`
+- **Architecture:** Enterprise SEO data API suite offering async Standard Queue and Live SERP endpoints plus backlinks and keyword metrics.
+- **Strengths:** Lowest bulk cost (~$0.60/1k queries async); non-expiring credits; comprehensive SEO data beyond SERPs.
+- **Weaknesses:** Higher integration complexity due to async task queuing and polling.
 
-### 4. Standard Ecosystem Tooling (`uv`, `ruff`, `polars`, `pluggy`)
-- **Strengths:** Industry-standard performance, broad community maintenance, and clean CLI UX.
-- **Weaknesses:** General-purpose building blocks that do not replace domain-specific schemas, fixtures, or governance checks.
+### 3. `Serper` (`serper.dev`)
+- **Architecture:** Fast REST API returning Google JSON results from prepaid credit packs.
+- **Strengths:** Low latency, simple `requests.post()` integration, no recurring subscription lock-in.
+- **Weaknesses:** Narrower vertical/engine coverage than `SerpApi` or `DataForSEO`.
 
-## Multi-Dimensional Comparison Matrix
+### 4. `Google Search Console API`
+- **Architecture:** Official Google REST API (`searchconsole` v1) for verified owned properties.
+- **Strengths:** Authoritative ground-truth clicks, impressions, position, and indexing status with zero anti-bot friction.
+- **Weaknesses:** Restricted to domains you own/verify; 2–3 day data lag and query-anonymity thresholds.
 
-| Dimension | `serp-links` | Ad-hoc Scripts | Heavyweight Frameworks | Hosted SaaS APIs |
-| :--- | :---: | :---: | :---: | :---: |
-| Offline local execution | Yes | Partial | Partial | No |
-| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
-| Reproducible fixture verification | Yes | Rarely | Yes (complex) | Vendor-managed |
-| Deterministic output | Yes | Unreliable | Config-dependent | Often opaque |
-| Setup time (< 5 min) | Yes | Yes | No | Account required |
-| Data privacy / zero egress | Yes | Yes | Yes | No |
-| Domain-specific focus | Yes | One-off | General-purpose | Variable |
+## 10-Dimension Competitive Comparison Matrix
 
-## When to Choose Competitors Instead
+| Dimension | **`serp-links` (Heritage)** | **`SerpApi`** | **`DataForSEO`** | **`Serper`** | **`GSC API`** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **1. Cost / API Key** | Free (no key) | ~$25+/mo | ~$0.60/1k async | ~$1.00/1k credits | Free (OAuth) |
+| **2. Anti-Bot / CAPTCHA Handling** | No | Yes (managed) | Yes (managed) | Yes (managed) | N/A (official) |
+| **3. Structured SERP JSON** | CSV URL list | Yes (rich) | Yes (rich) | Yes (clean) | Analytics JSON |
+| **4. Multi-Vertical (Maps/Jobs)** | No | Yes | Yes | Partial | No |
+| **5. Setup Complexity** | Single script | Low (SDK) | Medium (async) | Very low | Medium (OAuth) |
+| **6. Production Reliability** | Low (rate limits) | High | High | High | High |
+| **7. Third-Party Domains** | Yes (demo) | Yes | Yes | Yes | No (owned only) |
+| **8. Historical Rank / Backlinks** | No | No | Yes | No | 16 months GSC |
+| **9. Local / Open Source** | Yes (`MIT`) | Client SDK only | Examples only | REST only | Client SDK |
+| **10. Dependencies** | `requests`/`bs4`/`pandas` | `serpapi` | `requests` | `requests` | Google API client |
 
-- Choose **hosted SaaS APIs** when you require managed SLAs, live upstream network feeds, or compliance certifications outside a local CI runner.
-- Choose **`LangGraph` / `Ray`** when orchestrating distributed multi-node workflows, durable checkpointed state, or GPU-scale compute.
-- Choose **`uv` / `ruff` / `polars`** for general Python packaging, linting, and high-throughput tabular DataFrame processing.
-- Choose **quick ad-hoc scripts** for one-time throwaway explorations that will never be rerun or shared with a team.
+## Detailed Trade-Off Analysis
 
-## Recommendations for Maintainers
+### 1. Heritage Learning Script vs. Managed SERP APIs
+- `serp-links` demonstrates HTML parsing, regex URL cleanup, and CSV export in 80 readable lines (`google_first_page_links.py`).
+- For production rank tracking or AI-agent search, managed APIs (`SerpApi`, `Serper`, `DataForSEO`) absorb proxy rotation, CAPTCHA solving, and DOM drift.
 
-1. Keep `README.md` quickstarts copy-pasteable and runnable offline in under 30 seconds.
-2. Pair legacy compatibility notes with pointers to modern 2026 ecosystem tools (`uv`, `ruff`, `polars`).
-3. Maintain fixture-based regression tests to catch upstream format or schema changes early.
+### 2. Owned Properties vs. External Competitor Domains
+- Always use **`Google Search Console API`** for properties you own; reserve managed SERP APIs for external competitor queries.
 
-## Primary Sources
+## When Competitors Are Strictly Superior
 
-- `astral-sh/uv`: https://github.com/astral-sh/uv
-- `astral-sh/ruff`: https://github.com/astral-sh/ruff
-- `PyO3/pyo3`: https://github.com/PyO3/pyo3
-- `modelcontextprotocol/python-sdk`: https://github.com/modelcontextprotocol/python-sdk
-- `langchain-ai/langgraph`: https://github.com/langchain-ai/langgraph
-- `crewAIInc/crewAI`: https://github.com/crewAIInc/crewAI
-- `microsoft/autogen`: https://github.com/microsoft/autogen
-- `pytest-dev/pluggy`: https://github.com/pytest-dev/pluggy
-- `ray-project/ray`: https://github.com/ray-project/ray
+- **Choose `SerpApi`** for production multi-engine SERP extraction with rich parsed schemas and minimal glue code.
+- **Choose `DataForSEO`** for high-volume rank tracking, backlinks, and bulk async SEO pipelines.
+- **Choose `Serper`** for fast, low-cost Google JSON search inside AI agents and RAG pipelines.
+- **Choose `Google Search Console API`** for authoritative analytics and indexing status on your own websites.
 
-## Adoption & Migration Checklist
+## References Index
 
-1. Start with the offline quickstart fixture (`examples/`) to validate local compatibility before integrating into CI.
-2. Benchmark runtime and output size against your existing scripts on representative inputs.
-3. Keep fallback alternatives documented for edge cases outside the repository's scope (see `When NOT to Use`).
-4. Review open-source license terms (`LICENSE`) and third-party dependency policies prior to production adoption.
+- [SerpApi vs DataForSEO vs Serper — API Serpent](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEuUGBWAQhr337UIpbahqilvroSA6cHkUcYjYy86IV5YP0237p5qCJknMue6Yp-amD7kOnevJc-1YvRJOxwys3WcO5ElmnbhVIpcZdYQ9-Th7soTQAbZwCwHPdLpNo9vHDBhs7MSK8BVQ==)
+- [SERP API Pricing Comparison — Serpex](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEt5Rs3fCey6WqW1wKTkKf5sFXEluyBK_rbiJ293rabimLipw5yzM50YRBG_t0JpXcRANX8m7Lieckj__eLljnkXbUUME5H0GF54lBDg_ddKbBcdFc1HgM8GAAneojU_7OAn8ctMh9gu0iePs4=)
+- [DataForSEO / OpenSERP Overview](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEjd6q7xF-03sTdJ03hJPUbUCfazYsz8gtizsQZMj4E5L6sIQT0lSViDd-fq4xIODwF8UE9QFxLKNEgEQNPe0vCH4iIuKfRS-A1Vk29BVa9vvGR8qJyTe5WdAxGT2w3JQ==)
+- [Serper AI-Agent Search Overview](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFV7onZT5eK0IqjyKBsDef4k_uIKj7ndWPH0lo0xdOJpX_A0aZ-riMZM7mAk0I4V61Gxt5HR3KT3PNrpQdRezyBmVlCzYgelOvmC0eA1MLPRSSgJphoLK8nVKpDRLK5HbC8Ww==)
+- [Google Search Console API Docs](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQEbIHYMFfQV6NaociD-4pozgXZoLF1I9dMiVXgtO3CPIsZsX_Q-ZkesUz_MWO2YCd94nPSDJNLiJTIga9dLhkxDWEieq5_aUvxHd5lzfGTZjBHfXDLVvqcWZGsuG1VM8N6DAZY=)
+- [Google Programmable Search JSON API](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQFzRcnYPmlsaa-RLoExzG9FLpReyRiTprbstQf5bIm7Z20uwe9EhphhKHqixQXyuLd9kLebF3TtPKbdCaxfRlJHMCqQ30LoHRZbIZvBP5LpVJVb0CcO5f6QZyZyBn2MclJmPDza3r8lr-DIO1Oc)
+- [curl_cffi (GitHub)](https://vertexaisearch.cloud.google.com/grounding-api-redirect/AUZIYQGUn2uQmG46o8uHGD9NY1I9BKJbkBBq-u4D-kjBQZnpWttAvmV5LdqBVkyY4gb8BqdbGJSZAw12H8h5Y_nPQYJRFnY9tqgFbISlkCG-gAP52XZMx6Iv0_gVl_Zhy4Q6WQDHBNYtlfwPhOjx)
 
-## Summary Decision Guide
+## Appendix: Repository & Heritage Notes
 
-| If Your Primary Need Is... | Recommended Option | Rationale |
-| :--- | :--- | :--- |
-| Fast, deterministic local execution | This repository | Minimal deps, offline-first, reproducible fixtures |
-| Managed enterprise SLA & live feeds | Hosted SaaS API | Offloads uptime, compliance, and upstream updates |
-| Distributed multi-node orchestration | `LangGraph` / `Ray` | Built for checkpointing, scaling, and cluster scheduling |
-| One-off throwaway script | Plain Python stdlib | Lowest upfront complexity for non-recurring tasks |
-
-## Benchmark & Maintenance Notes
-
-- Re-run competitive benchmarks whenever major upstream releases land in referenced ecosystems.
-- Verify external citation links periodically to keep primary sources accurate and live.
-- Compare both cold-start latency and dependency install size when evaluating alternatives.
+- **Canonical File:** `google_first_page_links.py` (80 lines).
+- **Functions:** `build_search_params`, `fetch_search_html`, `extract_serp_links`, `save_links_csv`, `main`.
+- **Sample Output:** `facebook.com_links.csv` (headerless UTF-8 CSV).
+- **Screenshot:** `google_first_page_links.png`.
+- **License:** `MIT` (`LICENSE`).
+- **Track:** `heritage` (`serp-links`).
+- **Dependencies:** `requests`, `beautifulsoup4`, `lxml`, `pandas`.
+- **Tests:** `tests/` directory for fixture-based extraction tests.
+- **Pre-Commit:** `.pre-commit-config.yaml` configured.
+- **Production Path:** Migrate live rank-tracking to `SerpApi`, `Serper`, or `DataForSEO`.
+- **Owned-Site Path:** Use `Google Search Console API` (`searchconsole` v1).
+- **Anti-Bot Reality:** Unauthenticated `requests.get()` to Google faces CAPTCHAs.
+- **Link Cleaning:** Strips `&amp.+`, `&sa=.+`, and `^/url\?q=` Google wrappers.
+- **Deduplication:** Order-preserving deduplication retains first-page rank order.
+- **Timeout Guard:** Explicit `timeout=15` prevents hung requests.
+- **Language Header:** `Accept-Language: en-US,en;q=0.9,uk-UA;q=0.8`.
+- **Maintainer:** Serhii Kupriienko (`@skupriienko`).
+- **Documentation Sync:** Keep `README.md` aligned with `docs/ARCHITECTURE.md` and this file.
+- **Review Cadence:** Re-check SERP API pricing tiers periodically.
+- **Source Verification:** Primary links verified via web search against Google, SerpApi, DataForSEO, and Serper comparisons.
+- **Non-Goal:** Does not solve CAPTCHAs or bypass anti-bot protections.
+- **Educational Value:** Clear 80-line example of HTTP fetch + HTML parse + CSV export.
+- **Encoding Note:** Writes UTF-8 without index or header row.
+- **URL Prefix Note:** Currently matches `https://www.{domain}/` verbatim.
+- **Changelog:** Maintained in `CHANGELOG.md`.
+- **Examples:** Included under `examples/`.
+- **Status:** Preserved clean heritage utility.

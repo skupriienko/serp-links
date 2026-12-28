@@ -46,7 +46,7 @@ print(links)
 | **`serp-links`** | Yes | Yes (`/url?q=`) | No (ToS/anti-bot) |
 | **Official Search API** | N/A | Native | Yes |
 
-| Dimension | `serp-links` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| Dimension | `serp-links` | `SerpApi` | `DataForSEO` | `Serper` |
 | :--- | :---: | :---: | :---: | :---: |
 | Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
 | Zero heavyweight runtime deps | Yes | Yes | No | N/A |
