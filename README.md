@@ -2,6 +2,9 @@
 
 ![google_first_page_links.png](google_first_page_links.png)
 
+**`serp-links`** is a curated, lightweight Python heritage repository preserved with modern 2026 packaging and verification guidance.
+
+## The Problem
 Copying SERP URLs manually or parsing raw `/url?q=...` redirect parameters by hand is tedious and error-prone. `serp-links` extracts clean, deduplicated first-page domain URLs from Google SERP HTML and exports them to CSV.
 
 ## Quickstart
@@ -34,6 +37,21 @@ print(links)
 - **Fetcher (`fetch_search_html`)**: Executes `requests.get` with a 15-second timeout and browser `User-Agent` headers.
 - **Parser (`extract_serp_links`)**: Uses `BeautifulSoup(..., "lxml").find_all()` and regex stripping of `/url?q=` and `&sa=` tracking parameters.
 - **Exporter (`save_links_csv`)**: Writes deduplicated URLs to a UTF-8 CSV via `pandas`.
+- See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md).
+
+## Competitive Comparison Matrix
+
+| Approach | Offline HTML Parse | Redirect Stripping | Production SLA |
+| :--- | :---: | :---: | :---: |
+| **`serp-links`** | Yes | Yes (`/url?q=`) | No (ToS/anti-bot) |
+| **Official Search API** | N/A | Native | Yes |
+
+| Dimension | `serp-links` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| :--- | :---: | :---: | :---: | :---: |
+| Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
+| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
+| Structured verification / tests | Yes | Rarely | Complex setup | Error-prone |
+| Local CI / reproducible output | Yes | Unreliable | Vendor-locked | Manual |
 
 ## When NOT to Use
 
